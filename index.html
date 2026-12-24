@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OrbitSplit — Group Expense Splitting on Stellar Testnet</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Pinned @stellar/stellar-sdk v12.3.0 browser UMD bundle (exposes window.StellarSdk) -->
+  <script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@12.3.0/dist/stellar-sdk.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="bg-orbit" aria-hidden="true"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <svg class="brand-logo" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="18" cy="18" r="15" stroke="url(#grad1)" stroke-width="2" stroke-dasharray="6 4" />
+          <ellipse cx="18" cy="18" rx="14" ry="7" transform="rotate(-32 18 18)" stroke="url(#grad2)" stroke-width="2" />
+          <circle cx="18" cy="18" r="4.2" fill="#38bdf8" />
+          <circle cx="8.5" cy="23.5" r="2.8" fill="#10b981" />
+          <circle cx="27.5" cy="12.5" r="2.8" fill="#818cf8" />
+          <defs>
+            <linearGradient id="grad1" x1="3" y1="3" x2="33" y2="33" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#38bdf8" />
+              <stop offset="1" stop-color="#6366f1" />
+            </linearGradient>
+            <linearGradient id="grad2" x1="4" y1="18" x2="32" y2="18" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#10b981" />
+              <stop offset="1" stop-color="#38bdf8" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <div>
+          <div class="brand-name">OrbitSplit</div>
+          <div class="brand-tagline">Group expenses, settled on Stellar</div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <span class="network-pill" title="Connected exclusively to Stellar Testnet — never use mainnet keys">
+          <span class="status-dot"></span>
+          TESTNET ONLY
+        </span>
+
+        <nav class="main-nav" role="tablist" aria-label="Primary sections">
+          <button type="button" class="nav-tab active" data-tab="groups" role="tab" aria-selected="true">
+            Groups &amp; Split
+          </button>
+          <button type="button" class="nav-tab" data-tab="verify" role="tab" aria-selected="false">
+            Verify Tx
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Global Alert Banner (e.g. SDK load failure) -->
+  <div id="global-alert" class="container hidden" role="alert" aria-live="assertive"></div>
+
+  <main class="container main-content">
+    <!-- TAB 1: GROUPS & SPLIT -->
+    <section id="tab-groups" class="tab-panel active" role="tabpanel">
+      <!-- Empty / Onboarding View (shown when no groups exist) -->
+      <div id="onboarding-view" class="onboarding-card hidden">
+        <div class="onboarding-badge">Stellar Hacks: Full Orbit</div>
+        <h1>Split group expenses.<br />Settle in seconds on Stellar.</h1>
+        <p class="onboarding-sub">
+          Track shared expenses with integer-stroop precision, simplify debts into the fewest possible transfers,
+          and settle with real verifiable Stellar Testnet transactions and memos.
+        </p>
+        <div class="onboarding-actions">
+          <button type="button" id="btn-quick-demo" class="btn btn-primary btn-lg">
+            Quick Demo (3 Funded Testnet Accounts)
+          </button>
+          <button type="button" id="btn-create-first-group" class="btn btn-secondary btn-lg">
+            Create Custom Group
+          </button>
+        </div>
+        <div class="onboarding-features">
+          <div class="feature-item">
+            <strong>Exact Stroop Math</strong>
+            <span>BigInt arithmetic (1 XLM = 10,000,000 stroops) eliminates rounding drift.</span>
+          </div>
+          <div class="feature-item">
+            <strong>Greedy Debt Simplification</strong>
+            <span>Reduces messy IOUs to at most N&minus;1 on-chain payments.</span>
+          </div>
+          <div class="feature-item">
+            <strong>Verifiable On-Chain</strong>
+            <span>Every settlement links directly to Horizon &amp; Stellar Expert Testnet.</span>
+          </div>
+        </div>
+        <div id="quick-demo-progress" class="progress-box hidden" aria-live="polite"></div>
+      </div>
+
+      <!-- Active Workspace (shown when at least one group exists) -->
+      <div id="workspace-view" class="hidden">
+        <!-- Group Selector Bar -->
+        <div class="group-bar card">
+          <div class="group-bar-left">
+            <label for="group-select" class="sr-only">Active group</label>
+            <select id="group-select" class="input select-lg"></select>
+            <button type="button" id="btn-new-group" class="btn btn-primary">+ New Group</button>
+            <button type="button" id="btn-delete-group" class="btn btn-ghost btn-danger-text" title="Delete current group">
+              Delete
+            </button>
+          </div>
+          <div class="group-bar-right">
+            <button type="button" id="btn-refresh-balances" class="btn btn-secondary btn-sm">
+              Refresh On-Chain Balances
+            </button>
+            <button type="button" id="btn-export-group" class="btn btn-ghost btn-sm" title="Export group JSON (never includes secrets)">
+              Export
+            </button>
+            <label class="btn btn-ghost btn-sm file-label" title="Import group JSON">
+              Import
+              <input type="file" id="input-import-group" accept="application/json" hidden />
+            </label>
+          </div>
+        </div>
+
+        <!-- KPI Summary Row -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Members</span>
+            <span id="stat-members" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Group Spend</span>
+            <span id="stat-total-spend" class="stat-value mono">0.00 XLM</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Pending Settlements</span>
+            <span id="stat-pending-count" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Settled On-Chain</span>
+            <span id="stat-settled-total" class="stat-value mono accent-green">0.00 XLM</span>
+          </div>
+        </div>
+
+        <!-- Main 2-Column Workspace Grid -->
+        <div class="workspace-grid">
+          <!-- LEFT COLUMN: Members & Add Expense -->
+          <div class="workspace-col">
+            <!-- Members Card -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Members</h2>
+                <button type="button" id="btn-toggle-add-member" class="btn btn-secondary btn-sm">+ Add Member</button>
+              </div>
+
+              <div class="safety-note">
+                <strong>Testnet Only:</strong> Demo secret keys generated here are stored only in your browser
+                <code>localStorage</code> to enable one-click testnet signing. Never enter a mainnet secret key.
+              </div>
+
+              <!-- Add Member Form -->
+              <form id="form-add-member" class="sub-panel hidden" novalidate>
+                <div class="form-row">
+                  <label for="member-name">Member Name</label>
+                  <input id="member-name" type="text" class="input" placeholder="e.g. Alice" maxlength="40" required />
+                </div>
+                <div class="form-row">
+                  <label for="member-pubkey">Stellar Testnet Public Key (G...)</label>
+                  <input id="member-pubkey" type="text" class="input mono" placeholder="G... or click Generate Demo Keypair" autocomplete="off" />
+                </div>
+                <div class="form-actions-inline">
+                  <button type="button" id="btn-gen-fund-member" class="btn btn-secondary btn-sm">
+                    Generate + Fund Demo Keypair
+                  </button>
+                  <span id="member-gen-status" class="muted-text small"></span>
+                </div>
+                <div id="member-form-error" class="form-error hidden" role="alert"></div>
+                <div class="form-footer">
+                  <button type="button" id="btn-cancel-member" class="btn btn-ghost btn-sm">Cancel</button>
+                  <button type="submit" class="btn btn-primary btn-sm">Save Member</button>
+                </div>
+              </form>
+
+              <div id="members-list" class="members-list"></div>
+            </div>
+
+            <!-- Add Expense Card -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Add Shared Expense</h2>
+                <span class="badge badge-subtle">Even split &bull; Stroop exact</span>
+              </div>
+              <form id="form-add-expense" novalidate>
+                <div class="form-grid-2">
+                  <div class="form-row">
+                    <label for="expense-payer">Paid By</label>
+                    <select id="expense-payer" class="input" required></select>
+                  </div>
+                  <div class="form-row">
+                    <label for="expense-amount">Amount (XLM, up to 7 decimals)</label>
+                    <input id="expense-amount" type="text" inputmode="decimal" class="input mono" placeholder="e.g. 25.50" required />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <label for="expense-note">Note / Description</label>
+                  <input id="expense-note" type="text" class="input" placeholder="e.g. Team dinner, shuttle, hotel" maxlength="80" required />
+                </div>
+                <div class="form-row">
+                  <div class="label-between">
+                    <span>Split Between</span>
+                    <button type="button" id="btn-select-all-split" class="link-btn">Select all</button>
+                  </div>
+                  <div id="expense-participants" class="checkbox-grid"></div>
+                </div>
+                <div id="expense-split-preview" class="split-preview hidden"></div>
+                <div id="expense-form-error" class="form-error hidden" role="alert"></div>
+                <button type="submit" class="btn btn-primary btn-block">Add Expense</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: Balances, Simplified Settlements, Activity Ledger -->
+          <div class="workspace-col">
+            <!-- Net Balances & Minimal Settlement Plan -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Net Balances</h2>
+                <span id="balance-invariant" class="badge badge-subtle mono">Sum: 0 XLM</span>
+              </div>
+              <div id="balances-list" class="balances-list"></div>
+
+              <div class="divider"></div>
+
+              <div class="card-header">
+                <div>
+                  <h2>Minimal Settlement Plan</h2>
+                  <p class="card-subtitle">Greedy debt simplification algorithm</p>
+                </div>
+                <span id="simplification-badge" class="badge badge-info hidden"></span>
+              </div>
+              <div id="settlements-plan" class="settlements-list"></div>
+            </div>
+
+            <!-- Expenses & On-Chain Settlements History -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Group Activity</h2>
+                <div class="mini-tabs" role="tablist">
+                  <button type="button" class="mini-tab active" data-history-tab="expenses">Expenses (<span id="count-expenses">0</span>)</button>
+                  <button type="button" class="mini-tab" data-history-tab="settlements">Settlements (<span id="count-settlements">0</span>)</button>
+                </div>
+              </div>
+              <div id="history-expenses" class="history-list"></div>
+              <div id="history-settlements" class="history-list hidden"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: VERIFY TRANSACTION -->
+    <section id="tab-verify" class="tab-panel" role="tabpanel">
+      <div class="card verify-card">
+        <div class="card-header">
+          <div>
+            <h2>Verify Stellar Testnet Transaction</h2>
+            <p class="card-subtitle">Fetch live transaction and payment operation details directly from Horizon Testnet.</p>
+          </div>
+        </div>
+
+        <form id="form-verify-tx" class="verify-form" novalidate>
+          <input
+            id="verify-tx-hash"
+            type="text"
+            class="input mono"
+            placeholder="Paste 64-character Stellar testnet transaction hash..."
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+          <button type="submit" id="btn-verify-submit" class="btn btn-primary">Verify on Horizon</button>
+        </form>
+
+        <div id="recent-tx-chips" class="recent-chips hidden">
+          <span class="muted-text small">Recent OrbitSplit settlements:</span>
+          <div id="recent-tx-chip-list" class="chip-list"></div>
+        </div>
+
+        <div id="verify-error" class="form-error hidden" role="alert"></div>
+        <div id="verify-loading" class="loading-row hidden">
+          <span class="spinner"></span> Querying Horizon Testnet...
+        </div>
+        <div id="verify-result" class="verify-result hidden"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: New Group -->
+  <div id="modal-new-group" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-new-group-title">
+    <div class="modal-backdrop" data-close-modal="modal-new-group"></div>
+    <div class="modal-content card">
+      <div class="card-header">
+        <h2 id="modal-new-group-title">Create New Group</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-new-group" aria-label="Close">&times;</button>
+      </div>
+      <form id="form-new-group" novalidate>
+        <div class="form-row">
+          <label for="new-group-name">Group Name</label>
+          <input id="new-group-name" type="text" class="input" placeholder="e.g. Tokyo Trip 2026, Hackathon Team" maxlength="50" required />
+        </div>
+        <p class="muted-text small">After creating the group, add members with their Stellar testnet public keys or generate Friendbot-funded demo keypairs.</p>
+        <div id="new-group-error" class="form-error hidden" role="alert"></div>
+        <div class="form-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-new-group">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Group</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Execute Settlement -->
+  <div id="modal-settle" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-settle-title">
+    <div class="modal-backdrop" data-close-modal="modal-settle"></div>
+    <div class="modal-content card">
+      <div class="card-header">
+        <h2 id="modal-settle-title">Execute Stellar Settlement</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-settle" aria-label="Close">&times;</button>
+      </div>
+      <div id="settle-summary" class="settle-summary"></div>
+      <form id="form-settle" novalidate>
+        <div class="form-row">
+          <div class="label-between">
+            <label for="settle-memo">Transaction Memo (UTF-8, max 28 bytes)</label>
+            <span id="settle-memo-bytes" class="muted-text small mono">0 / 28 bytes</span>
+          </div>
+          <input id="settle-memo" type="text" class="input mono" required />
+        </div>
+
+        <div id="settle-key-demo-info" class="safety-note hidden">
+          Signing automatically with <strong id="settle-signer-name"></strong>'s saved <strong>testnet-only</strong> demo keypair from <code>localStorage</code>.
+        </div>
+
+        <div id="settle-key-manual" class="form-row hidden">
+          <label for="settle-secret">Sender Testnet Secret Key (S...) — used in memory only</label>
+          <input id="settle-secret" type="password" class="input mono" placeholder="S... (never stored)" autocomplete="off" />
+          <p class="muted-text small">This member has no stored demo key. Their testnet secret key is only used to sign this transaction and immediately cleared.</p>
+        </div>
+
+        <div id="settle-error" class="form-error hidden" role="alert"></div>
+        <div id="settle-progress" class="loading-row hidden">
+          <span class="spinner"></span> Building, signing &amp; submitting to Horizon Testnet...
+        </div>
+
+        <div class="form-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-settle">Cancel</button>
+          <button type="submit" id="btn-confirm-settle" class="btn btn-success">Sign &amp; Send on Testnet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Settlement Success -->
+  <div id="modal-settle-success" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-success-title">
+    <div class="modal-backdrop" data-close-modal="modal-settle-success"></div>
+    <div class="modal-content card">
+      <div class="card-header">
+        <h2 id="modal-success-title" class="accent-green">Settlement Confirmed on Testnet</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-settle-success" aria-label="Close">&times;</button>
+      </div>
+      <div id="settle-success-body" class="success-body"></div>
+      <div class="form-footer">
+        <button type="button" id="btn-verify-from-success" class="btn btn-secondary">Inspect in Verify Panel</button>
+        <a id="link-explorer-success" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+          View on Stellar Expert &nearr;
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>OrbitSplit &bull; Built for Stellar Hacks: Full Orbit</span>
+      <span class="muted-text">
+        Horizon Testnet: <code>horizon-testnet.stellar.org</code> &bull; SDK: <code>@stellar/stellar-sdk@12.3.0</code>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>

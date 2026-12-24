@@ -1,0 +1,23 @@
+{
+  "name": "orbitsplit",
+  "version": "1.0.0",
+  "description": "Group expense splitting settled on Stellar Testnet with integer-stroop precision and verifiable transactions.",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "demo": "node demo.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "12.3.0"
+  },
+  "keywords": [
+    "stellar",
+    "testnet",
+    "horizon",
+    "expense-splitting",
+    "hackathon"
+  ],
+  "license": "MIT"
+}
