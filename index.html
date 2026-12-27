@@ -73,7 +73,7 @@
         </p>
         <div class="onboarding-actions">
           <button type="button" id="btn-quick-demo" class="btn btn-primary btn-lg">
-            Quick Demo (3 Funded Testnet Accounts)
+            Load Demo Group (4 Members, 5 Expenses)
           </button>
           <button type="button" id="btn-create-first-group" class="btn btn-secondary btn-lg">
             Create Custom Group
@@ -89,8 +89,8 @@
             <span>Reduces messy IOUs to at most N&minus;1 on-chain payments.</span>
           </div>
           <div class="feature-item">
-            <strong>Verifiable On-Chain</strong>
-            <span>Every settlement links directly to Horizon &amp; Stellar Expert Testnet.</span>
+            <strong>Share Links &amp; Verification</strong>
+            <span>Share read/settle-ready URLs (zero secrets) and verify every tx on Horizon.</span>
           </div>
         </div>
         <div id="quick-demo-progress" class="progress-box hidden" aria-live="polite"></div>
@@ -104,12 +104,18 @@
             <label for="group-select" class="sr-only">Active group</label>
             <select id="group-select" class="input select-lg"></select>
             <button type="button" id="btn-new-group" class="btn btn-primary">+ New Group</button>
-            <button type="button" id="btn-delete-group" class="btn btn-ghost btn-danger-text" title="Delete current group">
+            <button type="button" id="btn-load-demo-workspace" class="btn btn-secondary btn-sm" title="Create a fresh 4-member, 5-expense funded testnet demo group">
+              Load Demo Group
+            </button>
+            <button type="button" id="btn-delete-group" class="btn btn-ghost btn-danger-text btn-sm" title="Delete current group">
               Delete
             </button>
           </div>
           <div class="group-bar-right">
-            <button type="button" id="btn-refresh-balances" class="btn btn-secondary btn-sm">
+            <button type="button" id="btn-copy-share-link" class="btn btn-secondary btn-sm" title="Copy URL hash with members' public keys and expenses (never includes secrets)">
+              Copy Share Link
+            </button>
+            <button type="button" id="btn-refresh-balances" class="btn btn-ghost btn-sm">
               Refresh On-Chain Balances
             </button>
             <button type="button" id="btn-export-group" class="btn btn-ghost btn-sm" title="Export group JSON (never includes secrets)">
@@ -121,6 +127,9 @@
             </label>
           </div>
         </div>
+
+        <!-- Live Friendbot Funding Status Banner -->
+        <div id="funding-banner" class="funding-banner hidden" role="status" aria-live="polite"></div>
 
         <!-- KPI Summary Row -->
         <div class="stats-grid">
@@ -155,7 +164,7 @@
 
               <div class="safety-note">
                 <strong>Testnet Only:</strong> Demo secret keys generated here are stored only in your browser
-                <code>localStorage</code> to enable one-click testnet signing. Never enter a mainnet secret key.
+                <code>localStorage</code> to enable one-click testnet signing. Share links and JSON exports never include secret keys.
               </div>
 
               <!-- Add Member Form -->
@@ -236,7 +245,12 @@
                   <h2>Minimal Settlement Plan</h2>
                   <p class="card-subtitle">Greedy debt simplification algorithm</p>
                 </div>
-                <span id="simplification-badge" class="badge badge-info hidden"></span>
+                <div class="header-actions-compact">
+                  <span id="simplification-badge" class="badge badge-info hidden"></span>
+                  <button type="button" id="btn-copy-summary" class="btn btn-ghost btn-sm" title="Copy plain-text summary of balances, pending payments, and tx hashes">
+                    Copy Summary
+                  </button>
+                </div>
               </div>
               <div id="settlements-plan" class="settlements-list"></div>
             </div>
@@ -273,7 +287,7 @@
             id="verify-tx-hash"
             type="text"
             class="input mono"
-            placeholder="Paste 64-character Stellar testnet transaction hash..."
+            placeholder="Paste 64-character Stellar testnet transaction hash or Stellar Expert URL..."
             autocomplete="off"
             spellcheck="false"
             required
@@ -282,7 +296,7 @@
         </form>
 
         <div id="recent-tx-chips" class="recent-chips hidden">
-          <span class="muted-text small">Recent OrbitSplit settlements:</span>
+          <span class="muted-text small">Quick inspect:</span>
           <div id="recent-tx-chip-list" class="chip-list"></div>
         </div>
 
@@ -352,7 +366,7 @@
         </div>
 
         <div class="form-footer">
-          <button type="button" class="btn btn-ghost" data-close-modal="modal-settle">Cancel</button>
+          <button type="button" id="btn-cancel-settle" class="btn btn-ghost" data-close-modal="modal-settle">Cancel</button>
           <button type="submit" id="btn-confirm-settle" class="btn btn-success">Sign &amp; Send on Testnet</button>
         </div>
       </form>
