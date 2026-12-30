@@ -1,3 +1,36 @@
+# OrbitSplit
+
+> **Group expense splitting settled on Stellar Testnet** — built for **Stellar Hacks: Full Orbit**.
+
+OrbitSplit turns messy group IOUs into the fewest possible on-chain Stellar payments. Add shared expenses with exact integer-stroop precision, simplify debts using a greedy matching algorithm, sign and settle payments directly on Stellar Testnet with reference memos, and verify any transaction hash live against Horizon.
+
+---
+
+## Why OrbitSplit?
+
+Traditional group expense apps (Splitwise, Tricount, spreadsheets) track who owes whom — and then leave users stranded with manual bank transfers, Venmo fees, and unverified screenshots.
+
+- **Instant & low-fee settlement:** Stellar settles cross-border XLM payments in ~5 seconds for fractions of a cent.
+- **Zero rounding drift:** Every calculation uses `BigInt` **stroops** (`1 XLM = 10,000,000 stroops`), distributing any remainder stroops deterministically so net balances always sum to exactly `0`.
+- **Fewer transactions:** Greedy debt simplification reduces pairwise IOUs to at most `N - 1` payments.
+- **On-chain auditability:** Every settlement carries a UTF-8 byte-safe memo (max 28 bytes) referencing the group and links directly to Stellar Expert Testnet.
+
+---
+
+## Quick Start
+
+### 1. Run the Web App (No Build Step)
+
+OrbitSplit is a pure static single-page app (`index.html`, `styles.css`, `app.js`) using `@stellar/stellar-sdk@12.3.0` from CDN:
+
+- **CDN URL:** `https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@12.3.0/dist/stellar-sdk.min.js`
+
+Serve the folder locally with any static server (or open `index.html` directly in a modern browser):
+
+
+> **Demo video:** [orbitsplit-demo.mp4](orbitsplit-demo.mp4) — real testnet settlement, recorded end to end.
+
+```bash
 # Option A: Python 3
 python3 -m http.server 8080
 
@@ -46,7 +79,6 @@ OrbitSplit/
 ├── demo.mjs       # Headless Node.js CLI demo producing a verifiable testnet tx hash
 ├── package.json   # Pinned @stellar/stellar-sdk dependency and "demo" script
 ├── README.md      # Documentation, architecture, safety notes, and roadmap
-└── .gitignore     # Ignores node_modules, .env, logs, and OS artifacts
 ```
 
 - **State persistence:** Stored in browser `localStorage` under separate keys:
